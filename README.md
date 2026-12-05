@@ -1,6 +1,6 @@
 # 安享 AnXiang
 
-Android 图片隐私工作区。S1 支持从系统选择器打开 JPEG 或 PNG，画框遮挡，移动框或拖右下角调大小，可撤销最近 40 次编辑。进入「缩放查看」可双指放大并平移。点击「保存新图片」后选择文件夹，应用创建独立的无损 PNG 副本。取消选择或导出失败会保留编辑。OCR 在 S2 接入。
+Android 图片隐私工作区。S1 支持从系统选择器打开 JPEG 或 PNG，画框遮挡，移动框或拖右下角调大小，可撤销最近 40 次编辑。进入「缩放查看」可双指放大并平移。点击「保存图片」打开系统文件保存窗口，默认进入 Pictures，也可切换目录。点击系统「保存」后，应用生成独立的无损 PNG 副本。取消选择或导出失败会保留编辑。编辑页点击「文字识别」即可在本机识别文字，点击蓝框查看原文。蓝框仅用于预览，保存使用手动遮挡框。
 
 ## 开发与验证
 
@@ -13,8 +13,9 @@ Android Studio 打开项目根目录，使用工程 Gradle Wrapper 和 Android S
 ## 模块交接
 
 - S1 实现 data/Pipeline.kt 的 ImageSource、ImageNormalizer、MosaicRenderer、ImageDestination。用户取消选图返回成功空值。预览与导出共用启用的 RedactionItem；覆盖像素完全不透明，导出重新编码的新文件，失败保留编辑状态。
-- S2 实现 TextRecognizer。按阅读顺序返回带会话内稳定 ID 的 OcrSpan；无文字用成功空列表，失败用 Outcome.Failure，缺失置信度用 null。
-- S3 实现 EntityExtractor。FieldEntity 保留一个或多个来源 ID、区域、原文和依据。字段无法确定时保留 UNKNOWN 或 NEEDS_REVIEW。
+- S2 通过 ocr/ChineseOcr.kt 实现 TextRecognizer，使用随应用打包的 ML Kit Text Recognition v2 中文模型（com.google.mlkit:text-recognition-chinese:16.0.1）。输出按位置排序的行级 OcrSpan，包含会话内稳定 ID、原文、正向原图区域、来源及引擎置信度。无文字用成功空列表，失败用 Outcome.Failure。长图使用重叠分段并合并重复识别行。模型接入说明见 https://developers.google.com/ml-kit/vision/text-recognition/v2/android 。
+- S3 由 RuleEntityExtractor 从 OCR 行中提取字段。FieldEntity 保留原文、规范值、来源 ID、遮挡区域和依据。标签和值分框时使用值框，同框时使用整行；证据不足的内容保留为待确认。
+- 「情境自动打码」提供选择情境、查看和调整演示建议、导出副本的流程。演示建议来自当前情境的固定字段类型集合。S5 接入正式情境策略，S6 用 DecisionEngine 提供正式遮挡方案。
 - UI 通过 WorkState 表达空闲、处理中及最终结果。耗时操作由接口实现调度到合适的后台线程，协程取消向上传播。日志不得包含图片和识别原文。
 - S4 消费字段集合建立对象和关系；S5–S6 处理 ShareContext、策略、约束和决策；S7 扩展渲染参数。公共接口变更由团队确认。
 

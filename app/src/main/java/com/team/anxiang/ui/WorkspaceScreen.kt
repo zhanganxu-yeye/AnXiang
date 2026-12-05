@@ -91,10 +91,11 @@ private fun Feature(icon: Int, title: String, detail: String) {
 
 @Composable
 internal fun WorkspaceScreen(onChoose: () -> Unit, sample: (QuickSample) -> Unit, records: () -> Unit,
-                             busy: Boolean, message: String) {
+                             busy: Boolean, message: String, back: () -> Unit) {
     Scaffold(containerColor = Mist, contentColor = Ink) { inset ->
         Column(Modifier.fillMaxSize().padding(inset).verticalScroll(rememberScrollState()).padding(24.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                IconButton(back) { Glyph(R.drawable.ax_back, "返回") }
                 Brand(false)
                 IconButton(records) { Glyph(R.drawable.ax_clock, "处理记录") }
             }

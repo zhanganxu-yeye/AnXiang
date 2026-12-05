@@ -2,6 +2,8 @@ package com.team.anxiang.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,6 +22,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.team.anxiang.data.Outcome
+import com.team.anxiang.data.WorkState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.team.anxiang.R
@@ -27,9 +32,14 @@ import com.team.anxiang.R
 @Composable
 fun ImageWorkspace(model: EditorModel) {
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { it?.let(model::open) }
-    val folder = rememberLauncherForActivityResult(OpenDocumentTree()) { it?.let(model::save) }
     val choose = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
-    var started by rememberSaveable { mutableStateOf(false) }
+    val pictures = remember {
+        DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents",
+            "primary:${Environment.DIRECTORY_PICTURES}",
+        )
+    }
+    var automatic by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var records by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val view: (Uri) -> Unit = { uri ->
@@ -41,9 +51,15 @@ fun ImageWorkspace(model: EditorModel) {
             Toast.makeText(context, "请从保存文件夹打开图片", Toast.LENGTH_LONG).show()
         }
     }
+    val saveDocument = remember(pictures) {
+        object : CreateDocument("image/png") {
+            override fun createIntent(context: android.content.Context, input: String): Intent =
+                super.createIntent(context, input).putExtra(DocumentsContract.EXTRA_INITIAL_URI, pictures)
+        }
+    }
+    val saveFile = rememberLauncherForActivityResult(saveDocument) { it?.let(model::save) }
     val image = model.image
     val saved = model.lastSaved
-    if (!started) { Welcome { started = true }; return }
     if (records) {
         BackHandler { records = false }
         Scaffold(containerColor = Mist, contentColor = Ink) { inset ->
@@ -66,61 +82,155 @@ fun ImageWorkspace(model: EditorModel) {
         return
     }
     if (image == null) {
-        BackHandler { if (!model.busy) started = false }
-        WorkspaceScreen(choose, model::openSample, { records = true }, model.busy, model.message)
+        if (automatic == null) {
+            RedactionHome(model.records, { records = true }, view) { automatic = it }
+        } else {
+            BackHandler { if (!model.busy) automatic = null }
+            WorkspaceScreen(choose, model::openSample, { records = true }, model.busy, model.message) {
+                if (!model.busy) automatic = null
+            }
+        }
         return
     }
     if (saved != null) {
         BackHandler { model.dismissSaved() }
-        AlertDialog(onDismissRequest = model::dismissSaved, containerColor = Mist,
-            icon = { Box(Modifier.size(64.dp).background(Color(0xffeaf4df), CircleShape), contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ax_check, tint = Color(0xff578621), size = 32.dp)
-            } }, title = { Text("图片已保存", color = Ink) },
-            text = { Text("已生成新图片，原图未被修改。", color = Muted) },
-            confirmButton = { Action("查看图片") { view(saved) } },
-            dismissButton = { TextButton(onClick = model::close) { Text("继续处理", color = Ink) } })
-        return
-    }
-    key(image.document.sessionId) {
-        var navigate by rememberSaveable { mutableStateOf(false) }
-        var help by rememberSaveable { mutableStateOf(false) }
-        var exit by rememberSaveable { mutableStateOf(false) }
-        val back = { if (!model.busy) { if (model.items.isEmpty()) model.close() else exit = true } }
-        BackHandler(onBack = back)
-        Scaffold(containerColor = Mist, contentColor = Ink) { inset ->
-            Column(Modifier.fillMaxSize().padding(inset).padding(horizontal = 12.dp)) {
-                Header("编辑图片", back) { IconButton({ help = true }) { Glyph(R.drawable.ax_help, "操作说明") } }
-                MaskCanvas(image, model, navigate, Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp)))
-                Surface(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp),
-                    shape = CircleShape, color = Color.White, shadowElevation = 3.dp) {
-                    Row {
-                        IconButton(model::undo, enabled = model.canUndo && !model.busy) {
-                            Glyph(R.drawable.ax_undo, "撤销", tint = if (model.canUndo) Ink else Color.LightGray) }
-                        IconButton(model::redo, enabled = model.canRedo && !model.busy) {
-                            Glyph(R.drawable.ax_redo, "重做", tint = if (model.canRedo) Ink else Color.LightGray) }
+        Scaffold(containerColor = Mist, contentColor = Ink) { insets ->
+            Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier.widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 28.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.size(72.dp).background(Color(0xffedf5e6), CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        Glyph(R.drawable.ax_check, tint = Color(0xff50851e), size = 34.dp)
                     }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Tool("遮挡", R.drawable.ax_edit, !navigate, !model.busy) { navigate = false }
-                    Tool("缩放", R.drawable.ax_zoom, navigate, !model.busy) { navigate = true }
-                    Tool("换图", R.drawable.ax_photo, false, !model.busy, choose)
-                }
-                if (model.message.isNotBlank()) Text(model.message, color = Muted)
-                Box(Modifier.padding(vertical = 8.dp)) {
-                    Action("保存图片", !model.busy && model.items.isNotEmpty()) { folder.launch(null) }
+                    Spacer(Modifier.height(20.dp))
+                    Text("图片已保存", fontWeight = FontWeight.Bold, fontSize = 23.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("已生成新图片，原图未被修改", color = Muted, fontSize = 15.sp)
+                    Spacer(Modifier.height(38.dp))
+                    Action("查看图片") { view(saved) }
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = model::close,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xffeef0f6), contentColor = Ink),
+                    ) {
+                        Text("继续处理", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
-        if (help || exit) AlertDialog(onDismissRequest = { help = false; exit = false }, containerColor = Mist,
-            title = { Text(if (help) "操作说明" else "离开编辑？", color = Ink) },
-            text = { Text(if (help) "拖动画矩形，拖住框内移动，拖右下角蓝点调整大小。选择「缩放」可双指放大并平移。保存时会生成独立的 PNG 副本。" else "返回后将清除当前编辑。", color = Muted) },
-            confirmButton = { TextButton({ if (exit) model.close() else help = false }) { Text(if (help) "知道了" else "返回首页") } },
-            dismissButton = { if (exit) TextButton({ exit = false }) { Text("继续编辑") } })
+        return
+    }
+    key(image.document.sessionId) {
+        var scene by rememberSaveable { mutableStateOf(Scene.MOMENTS) }
+        var requested by rememberSaveable { mutableStateOf(false) }
+        var editing by rememberSaveable { mutableStateOf(false) }
+        var excluded by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+        if (automatic == true && !editing) {
+            val state = model.ocrState
+            val outcome = (state as? WorkState.Finished)?.outcome
+            if (requested && outcome is Outcome.Success) {
+                val masks = remember(model.fields, scene, excluded) {
+                    demoMasks(model.fields, scene).map { it.copy(enabled = it.id !in excluded) }
+                }
+                val back = { requested = false; excluded = arrayListOf() }
+                val adjust = {
+                    model.edit(masks.filter { it.enabled })
+                    editing = true
+                }
+                BackHandler(onBack = back)
+                ResultScreen(image, model.fields, masks, back, { id, enabled ->
+                    excluded = ArrayList(if (enabled) excluded - id else excluded + id)
+                }, adjust, {
+                    adjust()
+                    saveFile.launch("安享-${java.util.UUID.randomUUID()}.png")
+                })
+            } else {
+                val back = { model.close() }
+                BackHandler(onBack = back)
+                SceneScreen(scene, { scene = it }, back, state == WorkState.Loading,
+                    requested && outcome is Outcome.Failure) {
+                    requested = true
+                    model.recognizeText()
+                }
+            }
+        } else {
+            var navigate by rememberSaveable { mutableStateOf(false) }
+            var help by rememberSaveable { mutableStateOf(false) }
+            var exit by rememberSaveable { mutableStateOf(false) }
+            var showOcr by rememberSaveable { mutableStateOf(false) }
+            var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+            val ocr = model.ocrState
+            val spans = ((ocr as? WorkState.Finished)?.outcome as? Outcome.Success)?.value.orEmpty()
+            val selected = spans.firstOrNull { it.id == selectedId }
+            val back = { if (!model.busy) { if (model.items.isEmpty()) model.close() else exit = true } }
+            BackHandler(onBack = back)
+            Scaffold(containerColor = Mist, contentColor = Ink) { inset ->
+                Column(Modifier.fillMaxSize().padding(inset).padding(horizontal = 12.dp)) {
+                    Header("编辑图片", back) { IconButton({ help = true }) { Glyph(R.drawable.ax_help, "操作说明") } }
+                    MaskCanvas(
+                        image, model, navigate,
+                        Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp)),
+                        if (showOcr) spans else emptyList(), selectedId, { selectedId = it },
+                    )
+                    if (showOcr) {
+                        val status = when (ocr) {
+                            WorkState.Idle -> ""
+                            WorkState.Loading -> "正在识别文字…"
+                            is WorkState.Finished -> when (ocr.outcome) {
+                                is Outcome.Failure -> "文字识别失败，可重试"
+                                is Outcome.Success -> if (spans.isEmpty()) "未识别到文字" else "识别到 ${spans.size} 行 · 点击蓝框查看原文"
+                            }
+                        }
+                        if (status.isNotEmpty()) Text(status, Modifier.padding(top = 8.dp), color = Muted, fontSize = 13.sp)
+                        selected?.let { span ->
+                            Text(span.rawText, Modifier.padding(top = 4.dp),
+                                color = Ink, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Surface(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp),
+                        shape = CircleShape, color = Color.White, shadowElevation = 3.dp) {
+                        Row {
+                            IconButton(model::undo, enabled = model.canUndo && !model.busy) {
+                                Glyph(R.drawable.ax_undo, "撤销", tint = if (model.canUndo) Ink else Color.LightGray) }
+                            IconButton(model::redo, enabled = model.canRedo && !model.busy) {
+                                Glyph(R.drawable.ax_redo, "重做", tint = if (model.canRedo) Ink else Color.LightGray) }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Tool("遮挡", R.drawable.ax_edit, !navigate, !model.busy) { navigate = false }
+                        Tool("缩放", R.drawable.ax_zoom, navigate, !model.busy) { navigate = true }
+                        if (automatic == true) {
+                            Tool(if (showOcr) "隐藏文字框" else "查看原文", R.drawable.ax_photo,
+                                showOcr, !model.busy) {
+                                showOcr = !showOcr
+                                selectedId = null
+                            }
+                        }
+                        Tool("换图", R.drawable.ax_photo, false, !model.busy, choose)
+                    }
+                    if (model.message.isNotBlank()) Text(model.message, color = Muted)
+                    Box(Modifier.padding(vertical = 8.dp)) {
+                        Action("保存图片", !model.busy && model.items.isNotEmpty()) {
+                            saveFile.launch("安享-${java.util.UUID.randomUUID()}.png")
+                        }
+                    }
+                }
+            }
+            if (help || exit) AlertDialog(onDismissRequest = { help = false; exit = false }, containerColor = Mist,
+                title = { Text(if (help) "操作说明" else "离开编辑？", color = Ink) },
+                text = { Text(if (help) "拖动画矩形，拖住框内移动，拖右下角蓝点调整大小。长按遮挡框可移除，误删可撤销。选择「缩放」可双指放大并平移。保存时会生成独立的 PNG 副本。" else "返回后将清除当前编辑。", color = Muted) },
+                confirmButton = { TextButton({ if (exit) model.close() else help = false }) { Text(if (help) "知道了" else "返回首页") } },
+                dismissButton = { if (exit) TextButton({ exit = false }) { Text("继续编辑") } })
+        }
     }
 }
 
 @Composable
-private fun Header(title: String, back: () -> Unit, end: @Composable () -> Unit = {}) {
+internal fun Header(title: String, back: () -> Unit, end: @Composable () -> Unit = {}) {
     Box(Modifier.fillMaxWidth().height(58.dp)) {
         IconButton(back, Modifier.align(Alignment.CenterStart)) { Glyph(R.drawable.ax_back, "返回") }
         Text(title, Modifier.align(Alignment.Center), color = Ink, fontWeight = FontWeight.Bold, fontSize = 19.sp)
@@ -131,7 +241,7 @@ private fun Header(title: String, back: () -> Unit, end: @Composable () -> Unit 
 @Composable
 private fun Tool(label: String, icon: Int, selected: Boolean, enabled: Boolean, action: () -> Unit) {
     Column(Modifier.clip(RoundedCornerShape(16.dp)).background(if (selected) Color(0xffe9eef8) else Color.Transparent)
-        .clickable(enabled = enabled, onClick = action).padding(horizontal = 20.dp, vertical = 8.dp),
+        .clickable(enabled = enabled, onClick = action).padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Glyph(icon, tint = if (selected) Blue else Ink)
         Text(label, fontSize = 12.sp, color = if (selected) Blue else Muted)

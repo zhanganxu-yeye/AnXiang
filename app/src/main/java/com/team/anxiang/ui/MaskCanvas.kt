@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -20,7 +21,10 @@ import java.util.UUID
 import kotlin.math.*
 
 @Composable
-internal fun MaskCanvas(image: UprightImage, model: EditorModel, navigate: Boolean, modifier: Modifier) {
+internal fun MaskCanvas(
+    image: UprightImage, model: EditorModel, navigate: Boolean, modifier: Modifier,
+    spans: List<OcrSpan>, selectedId: String?, onSpanTap: (String?) -> Unit,
+) {
     val bitmap = remember(image) { image.bitmap.asImageBitmap() }
     var area by remember { mutableStateOf(IntSize.Zero) }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -30,8 +34,25 @@ internal fun MaskCanvas(image: UprightImage, model: EditorModel, navigate: Boole
     val h = bitmap.height
     val scale = minOf(area.width.toFloat() / w, area.height.toFloat() / h) * zoom
     val origin = Offset((area.width - w * scale) / 2, (area.height - h * scale) / 2) + pan
-    Canvas(modifier.clipToBounds().background(Color(0xFFE7E6EB)).onSizeChanged { area = it }
-        .pointerInput(navigate, area, model.busy) {
+    val tapCallback by rememberUpdatedState(onSpanTap)
+    val tapModifier = Modifier.pointerInput(spans, origin, scale, navigate, model.busy) {
+        if (scale <= 0 || model.busy) return@pointerInput
+        detectTapGestures(
+            onLongPress = if (navigate) null else { position ->
+                val point = (position - origin) / scale
+                val item = model.items.lastOrNull { mask -> mask.regions.any { it.contains(point) } }
+                if (item != null) model.edit(model.items.filterNot { it.id == item.id })
+            },
+            onTap = { position ->
+                val point = (position - origin) / scale
+                val match = spans.filter { it.region.contains(point) }
+                    .minByOrNull { (it.region.right - it.region.left).toLong() * (it.region.bottom - it.region.top) }
+                tapCallback(match?.id)
+            },
+        )
+    }
+    Canvas(modifier.clipToBounds().background(Color(0xFFE7E6EB)).onSizeChanged { area = it }.then(tapModifier)
+        .pointerInput(navigate, area, model.busy, if (navigate) null else origin, if (navigate) null else scale) {
             if (model.busy || area == IntSize.Zero) return@pointerInput
             if (navigate) {
                 detectTransformGestures { center, delta, factor, _ ->
@@ -99,6 +120,13 @@ internal fun MaskCanvas(image: UprightImage, model: EditorModel, navigate: Boole
         if (scale <= 0) return@Canvas
         withTransform({ translate(origin.x, origin.y); scale(scale, scale, Offset.Zero) }) {
             drawImage(bitmap)
+            for (span in spans) {
+                val r = span.region
+                drawRect(if (span.id == selectedId) Blue else Blue.copy(alpha = .8f),
+                    Offset(r.left.toFloat(), r.top.toFloat()),
+                    Size((r.right - r.left).toFloat(), (r.bottom - r.top).toFloat()),
+                    style = Stroke((if (span.id == selectedId) 2.dp else 1.dp).toPx() / scale))
+            }
             for (item in draft ?: model.items) for (r in item.regions) {
                 drawRect(Color(item.colorArgb), Offset(r.left.toFloat(),r.top.toFloat()),
                     Size((r.right-r.left).toFloat(),(r.bottom-r.top).toFloat()))

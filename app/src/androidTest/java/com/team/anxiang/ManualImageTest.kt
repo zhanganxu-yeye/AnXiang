@@ -38,7 +38,7 @@ class ManualImageTest {
                 assertEquals(expected, edited.getPixel(x, y))
             }
             assertArrayEquals(original, file.readBytes())
-            val failure = FolderDestination(context.contentResolver, Uri.fromFile(file)).save(edited, ImageFormat.PNG)
+            val failure = DocumentDestination(context.contentResolver, Uri.fromFile(file)).save(edited, ImageFormat.PNG)
             assertTrue(failure is Outcome.Failure)
             assertArrayEquals(original, file.readBytes())
         } finally { file.delete() }

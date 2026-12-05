@@ -76,14 +76,12 @@ object SolidRenderer : MosaicRenderer {
     }
 }
 
-/** Create a fresh child document even when the selected folder contains the input. */
-class FolderDestination(private val resolver: ContentResolver, private val tree: Uri) : ImageDestination {
+class DocumentDestination(private val resolver: ContentResolver, private val uri: Uri) : ImageDestination {
     override suspend fun save(rendered: Bitmap, format: ImageFormat) = imageWork(ProcessingError.SAVE) {
-        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val png = format == ImageFormat.PNG
-        val name = "安享-${UUID.randomUUID()}.${if (png) "png" else "jpg"}"
-        val uri = DocumentsContract.createDocument(resolver, parent, if (png) "image/png" else "image/jpeg", name)
-            ?: throw IOException()
+        // Refuse an existing nonempty file, including the original image.
+        val length = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+        if (length != 0L) return@imageWork Outcome.Failure(ProcessingError.SAVE)
         try {
             val codec = if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
             resolver.openOutputStream(uri)?.use { if (!rendered.compress(codec, 96, it)) throw IOException() }
