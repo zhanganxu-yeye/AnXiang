@@ -11,7 +11,10 @@ import java.util.UUID
 internal enum class QuickSample(val title: String, val lines: List<String>, val accent: Int) {
     PARCEL("示例运单", listOf("收件人　小安", "电话　　138****5678", "地址　　云朵路七号"), 0xff28292c.toInt()),
     ORDER("订单详情", listOf("订单号　AX20260018", "商品　　帆布手提袋", "合计　　¥ 39.00"), 0xff3e719c.toInt()),
-    CARD("会员卡", listOf("持卡人　小安", "会员号　AX 008 012", "门店　　云朵书店"), 0xff427887.toInt());
+    CARD("会员卡", listOf("持卡人　小安", "会员号　AX 008 012", "门店　　云朵书店"), 0xff427887.toInt()),
+    SERVICE("服务点信息", listOf("服务点：云朵服务站", "电话　　138****5678", "地址　　云朵路七号"), 0xff3e719c.toInt()),
+    MULTILINE("跨行地址", listOf("收件人：小安", "电话　　138****5678", "地址：云朵市云朵路七号", "　　　云朵小区三栋201室"), 0xff28292c.toInt()),
+    PROFILE("组合线索", listOf("收件人：小安", "所在地区：云朵市", "电话　　138****5678"), 0xff427887.toInt());
 
     fun bitmap(width: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(width, width * 5 / 4, Bitmap.Config.ARGB_8888)

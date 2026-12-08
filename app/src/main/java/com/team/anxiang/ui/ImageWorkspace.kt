@@ -28,6 +28,7 @@ import com.team.anxiang.data.WorkState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.team.anxiang.R
+import com.team.anxiang.context.*
 
 @Composable
 fun ImageWorkspace(model: EditorModel) {
@@ -125,16 +126,23 @@ fun ImageWorkspace(model: EditorModel) {
         return
     }
     key(image.document.sessionId) {
-        var scene by rememberSaveable { mutableStateOf(Scene.MOMENTS) }
+        var platform by rememberSaveable { mutableStateOf(SharePlatform.WECHAT) }
+        var audience by rememberSaveable { mutableStateOf(ShareAudience.MOMENTS) }
+        val shareContext = remember(platform, audience) { structuredShareContext(platform, audience) }
         var requested by rememberSaveable { mutableStateOf(false) }
         var editing by rememberSaveable { mutableStateOf(false) }
         var excluded by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+        LaunchedEffect(shareContext) { model.selectPolicy(shareContext) }
+        val activePolicy = model.sharePolicy?.takeIf { model.policyContext == shareContext }
+        val activeAssessment = model.riskAssessment?.takeIf { model.assessmentContext == shareContext }
+        val policyInfo = activePolicy?.let { "${it.profile.title} · ${it.version}\n${it.profile.reason}" }
+            ?: model.policyError.ifEmpty { "正在加载情境策略…" }
         if (automatic == true && !editing) {
             val state = model.ocrState
             val outcome = (state as? WorkState.Finished)?.outcome
-            if (requested && outcome is Outcome.Success) {
-                val masks = remember(model.fields, scene, excluded) {
-                    demoMasks(model.fields, scene).map { it.copy(enabled = it.id !in excluded) }
+            if (requested && outcome is Outcome.Success && activePolicy != null && activeAssessment != null) {
+                val masks = remember(model.fields, model.relations, activeAssessment, excluded) {
+                    conservativeRiskMasks(model.fields, model.relations, activeAssessment).map { it.copy(enabled = it.id !in excluded) }
                 }
                 val back = { requested = false; excluded = arrayListOf() }
                 val adjust = {
@@ -142,7 +150,7 @@ fun ImageWorkspace(model: EditorModel) {
                     editing = true
                 }
                 BackHandler(onBack = back)
-                ResultScreen(image, model.fields, masks, back, { id, enabled ->
+                ResultScreen(image, model.fields, model.relations, masks, activeAssessment, policyInfo, back, { id, enabled ->
                     excluded = ArrayList(if (enabled) excluded - id else excluded + id)
                 }, adjust, {
                     adjust()
@@ -151,10 +159,23 @@ fun ImageWorkspace(model: EditorModel) {
             } else {
                 val back = { model.close() }
                 BackHandler(onBack = back)
-                SceneScreen(scene, { scene = it }, back, state == WorkState.Loading,
-                    requested && outcome is Outcome.Failure) {
+                SceneScreen(platform, audience,
+                    { platform = it; audience = ShareAudience.UNKNOWN; excluded = arrayListOf() },
+                    { audience = it; excluded = arrayListOf() },
+                    { preset ->
+                        when (preset) {
+                            Scene.MOMENTS -> { platform = SharePlatform.WECHAT; audience = ShareAudience.MOMENTS }
+                            Scene.FAMILY -> { platform = SharePlatform.UNKNOWN; audience = ShareAudience.FAMILY }
+                            Scene.PUBLIC_SOCIAL -> { platform = SharePlatform.XIAOHONGSHU; audience = ShareAudience.PUBLIC }
+                        }
+                        excluded = arrayListOf()
+                    }, back, state == WorkState.Loading,
+                    requested && outcome is Outcome.Failure,
+                    activePolicy != null && (outcome !is Outcome.Success || activeAssessment != null),
+                    policyInfo + if (model.assessmentError.isNotEmpty()) "\n${model.assessmentError}" else if (outcome is Outcome.Success && activeAssessment == null) "\n正在评估风险…" else "",
+                    outcome is Outcome.Success) {
                     requested = true
-                    model.recognizeText()
+                    if (outcome !is Outcome.Success) model.recognizeText()
                 }
             }
         } else {
