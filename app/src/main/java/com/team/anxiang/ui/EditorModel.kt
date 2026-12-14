@@ -10,10 +10,14 @@ import com.team.anxiang.data.model.*
 import com.team.anxiang.image.*
 import com.team.anxiang.ocr.ChineseOcr
 import com.team.anxiang.entity.RuleEntityExtractor
+import com.team.anxiang.relation.RuleRelationResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import com.team.anxiang.policy.*
+import com.team.anxiang.risk.RuleConstraintBuilder
 
 class EditorModel(app: Application) : AndroidViewModel(app) {
     private val resolver = app.contentResolver
@@ -33,6 +37,81 @@ class EditorModel(app: Application) : AndroidViewModel(app) {
     private val extractor: EntityExtractor = RuleEntityExtractor()
     var fields by mutableStateOf<List<FieldEntity>>(emptyList())
         private set
+    private val relationResolver: RelationResolver = RuleRelationResolver()
+    var relations by mutableStateOf(ResolvedRelations(emptyList(), emptyList()))
+        private set
+    private val policyResolver: PolicyResolver = JsonSharePolicyResolver {
+        withContext(Dispatchers.IO) { app.assets.open("policies/sharing-v1.json").bufferedReader().use { it.readText() } }
+    }
+    var sharePolicy by mutableStateOf<SelectedSharePolicy?>(null)
+        private set
+    var policyContext by mutableStateOf<ShareContext?>(null)
+        private set
+    var policyError by mutableStateOf("")
+        private set
+    private var policyJob: Job? = null
+
+    private var resolvedPolicy: VersionedPolicy? = null
+    private val constraintBuilder: ConstraintBuilder = RuleConstraintBuilder()
+    private var assessmentJob: Job? = null
+    var riskAssessment by mutableStateOf<RiskAssessment?>(null)
+        private set
+    var assessmentContext by mutableStateOf<ShareContext?>(null)
+        private set
+    var assessmentError by mutableStateOf("")
+        private set
+
+    private fun clearAssessment() {
+        assessmentJob?.cancel()
+        riskAssessment = null
+        assessmentContext = null
+        assessmentError = ""
+    }
+
+    private fun refreshAssessment() {
+        clearAssessment()
+        val state = ocrState as? WorkState.Finished ?: return
+        if (state.outcome !is Outcome.Success) return
+        val currentImage = image ?: return
+        val context = policyContext ?: return
+        val policy = resolvedPolicy ?: return
+        val sourceFields = fields
+        val sourceRelations = relations
+        assessmentJob = viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.Default) {
+                    constraintBuilder.assess(sourceFields, sourceRelations, context, policy)
+                }
+                if (image === currentImage && fields === sourceFields && policyContext == context && resolvedPolicy === policy) {
+                    riskAssessment = result
+                    assessmentContext = context
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { assessmentError = "风险分析失败，请返回手动处理；未生成自动建议。" }
+        }
+    }
+
+    fun selectPolicy(context: ShareContext) {
+        policyJob?.cancel()
+        clearAssessment()
+        resolvedPolicy = null
+        sharePolicy = null
+        policyContext = context
+        policyError = ""
+        policyJob = viewModelScope.launch {
+            try {
+                val policy = policyResolver.resolve(context)
+                val selected = JsonSharePolicyResolver.decode(policy)
+                if (policyContext == context) {
+                    resolvedPolicy = policy
+                    sharePolicy = selected
+                    refreshAssessment()
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { policyError = "策略加载失败，请重新打开图片或使用手动打码。" }
+        }
+    }
+
     private var ocrJob: Job? = null
     var ocrState by mutableStateOf<WorkState<List<OcrSpan>>>(WorkState.Idle)
         private set
@@ -40,16 +119,22 @@ class EditorModel(app: Application) : AndroidViewModel(app) {
     fun recognizeText() {
         val current = image ?: return
         if (busy || ocrState == WorkState.Loading) return
+        clearAssessment()
         fields = emptyList()
+        relations = ResolvedRelations(emptyList(), emptyList())
         ocrState = WorkState.Loading
         ocrJob = viewModelScope.launch {
             val outcome = recognizer.recognize(current)
             val extracted = if (outcome is Outcome.Success) {
                 withContext(Dispatchers.Default) { extractor.extract(outcome.value) }
             } else null
+            val nextFields = (extracted as? Outcome.Success)?.value.orEmpty()
+            val nextRelations = withContext(Dispatchers.Default) { relationResolver.resolve(nextFields) }
             if (image === current) {
-                fields = (extracted as? Outcome.Success)?.value.orEmpty()
+                fields = nextFields
+                relations = nextRelations
                 ocrState = WorkState.Finished(outcome)
+                refreshAssessment()
             }
         }
     }
@@ -65,8 +150,15 @@ class EditorModel(app: Application) : AndroidViewModel(app) {
 
     private fun reset(next: UprightImage?) {
         ocrJob?.cancel()
+        policyJob?.cancel()
+        clearAssessment()
+        resolvedPolicy = null
+        sharePolicy = null
+        policyContext = null
+        policyError = ""
         ocrState = WorkState.Idle
         fields = emptyList()
+        relations = ResolvedRelations(emptyList(), emptyList())
         image = next
         items = emptyList()
         history.clear()

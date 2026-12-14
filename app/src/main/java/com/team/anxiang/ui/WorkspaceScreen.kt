@@ -123,12 +123,19 @@ internal fun WorkspaceScreen(onChoose: () -> Unit, sample: (QuickSample) -> Unit
             Spacer(Modifier.height(32.dp))
             Text("快速示例", fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuickSample.entries.forEach { item ->
-                    Image(remember(item) { item.bitmap(200).asImageBitmap() }, item.title,
-                        Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp))
-                            .clickable(enabled = !busy) { sample(item) }, contentScale = ContentScale.Crop)
+            QuickSample.entries.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { item ->
+                        Column(Modifier.weight(1f)) {
+                            Image(remember(item) { item.bitmap(200).asImageBitmap() }, item.title,
+                                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp))
+                                    .clickable(enabled = !busy) { sample(item) }, contentScale = ContentScale.Crop)
+                            Text(item.title, fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp))
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
+                Spacer(Modifier.height(12.dp))
             }
         }
     }

@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "version": "s5-draft-3",
+  "fallback": {
+    "id": "generic",
+    "title": "通用保护",
+    "match": {},
+    "mustHide": [
+      "NAME",
+      "PHONE",
+      "EMAIL",
+      "ADDRESS",
+      "ORDER_ID",
+      "TRACKING_ID"
+    ],
+    "preferRetain": [
+      "AMOUNT"
+    ],
+    "requireReview": [
+      "UNKNOWN"
+    ],
+    "reason": "当前情境未命中专用规则，使用通用保护建议；金额优先保留。",
+    "combinations": [
+      {
+        "id": "person-name-region",
+        "fieldTypes": [
+          "NAME",
+          "REGION"
+        ],
+        "objectTypes": [
+          "RECIPIENT",
+          "SENDER"
+        ],
+        "reason": "同一对象的姓名与地区构成关联线索；本策略要求至少隐藏其中一项"
+      }
+    ]
+  },
+  "profiles": [
+    {
+      "id": "family",
+      "title": "亲友分享",
+      "match": {
+        "audience": "亲友",
+        "visibility": "私聊或亲友群"
+      },
+      "mustHide": [
+        "PHONE",
+        "EMAIL",
+        "ADDRESS"
+      ],
+      "preferRetain": [
+        "AMOUNT"
+      ],
+      "requireReview": [
+        "UNKNOWN"
+      ],
+      "reason": "亲友分享仍建议保护联系方式和详细地址；根据所选平台与范围评估，不推断对方真实身份。",
+      "combinations": []
+    },
+    {
+      "id": "moments",
+      "title": "朋友圈分享",
+      "match": {
+        "platform": "微信",
+        "audience": "微信好友",
+        "visibility": "朋友圈可见范围"
+      },
+      "mustHide": [
+        "PHONE",
+        "EMAIL",
+        "ADDRESS",
+        "ORDER_ID",
+        "TRACKING_ID"
+      ],
+      "preferRetain": [
+        "AMOUNT"
+      ],
+      "requireReview": [
+        "UNKNOWN"
+      ],
+      "reason": "朋友圈分享保护联系方式、详细地址与订单标识；姓名与地区的组合线索另行评估。",
+      "combinations": [
+        {
+          "id": "person-name-region",
+          "fieldTypes": [
+            "NAME",
+            "REGION"
+          ],
+          "objectTypes": [
+            "RECIPIENT",
+            "SENDER"
+          ],
+          "reason": "同一对象的姓名与地区构成关联线索；本策略要求至少隐藏其中一项"
+        }
+      ]
+    },
+    {
+      "id": "public",
+      "title": "公开分享",
+      "match": {
+        "audience": "公众",
+        "visibility": "公开"
+      },
+      "mustHide": [
+        "NAME",
+        "PHONE",
+        "EMAIL",
+        "ADDRESS",
+        "ORDER_ID",
+        "TRACKING_ID"
+      ],
+      "preferRetain": [
+        "AMOUNT"
+      ],
+      "requireReview": [
+        "UNKNOWN"
+      ],
+      "reason": "公开分享建议保护身份、联系方式和业务标识，优先保留用于说明交易的金额。",
+      "combinations": [
+        {
+          "id": "person-name-region",
+          "fieldTypes": [
+            "NAME",
+            "REGION"
+          ],
+          "objectTypes": [
+            "RECIPIENT",
+            "SENDER"
+          ],
+          "reason": "同一对象的姓名与地区构成关联线索；本策略要求至少隐藏其中一项"
+        }
+      ]
+    }
+  ]
+}
