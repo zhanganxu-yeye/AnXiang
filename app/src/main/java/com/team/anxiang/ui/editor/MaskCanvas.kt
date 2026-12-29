@@ -17,6 +17,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.team.anxiang.data.UprightImage
 import com.team.anxiang.data.model.*
 import java.util.UUID
@@ -27,35 +29,51 @@ internal fun MaskCanvas(
     image: UprightImage, model: EditorModel, navigate: Boolean, modifier: Modifier,
     spans: List<OcrSpan>, selectedId: String?, onSpanTap: (String?) -> Unit,
 ) {
-    val bitmap = remember(image) { image.bitmap.asImageBitmap() }
+    DisposableEffect(image, navigate) {
+        onDispose { model.updateGestureActive(false) }
+    }
+    val original = remember(image) { image.bitmap.asImageBitmap() }
     var area by remember { mutableStateOf(IntSize.Zero) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var draft by remember { mutableStateOf<List<RedactionItem>?>(null) }
-    val w = bitmap.width
-    val h = bitmap.height
+    val w = original.width
+    val h = original.height
+    val frame = model.renderedFrame
+    val processed = remember(frame) { frame?.bitmap?.asImageBitmap() }
+    val useProcessed = draft == null && !model.gestureActive && processed != null
     val scale = minOf(area.width.toFloat() / w, area.height.toFloat() / h) * zoom
     val origin = Offset((area.width - w * scale) / 2, (area.height - h * scale) / 2) + pan
     val tapCallback by rememberUpdatedState(onSpanTap)
-    val tapModifier = Modifier.pointerInput(spans, origin, scale, navigate, model.busy) {
-        if (scale <= 0 || model.busy) return@pointerInput
+    val tapModifier = Modifier.pointerInput(spans, origin, scale, navigate, model.interactionLocked, model.backgroundPicking) {
+        if (scale <= 0 || model.interactionLocked) return@pointerInput
         detectTapGestures(
-            onLongPress = if (navigate) null else { position ->
+            onLongPress = if (navigate || model.backgroundPicking) null else { position ->
                 val point = (position - origin) / scale
-                val item = model.items.lastOrNull { mask -> mask.regions.any { it.contains(point) } }
-                if (item != null) model.edit(model.items.filterNot { it.id == item.id })
+                val item = model.items.lastOrNull { mask -> mask.enabled && mask.regions.any { it.contains(point) } }
+                if (item != null) model.removeMask(item.id)
             },
             onTap = { position ->
                 val point = (position - origin) / scale
+                if (model.backgroundPicking) {
+                    if (point.x >= 0 && point.x < w && point.y >= 0 && point.y < h) {
+                        val x = point.x.toInt()
+                        val y = point.y.toInt()
+                        model.selectBackground(ImageRegion(maxOf(0, x - 16), maxOf(0, y - 16), minOf(w, x + 17), minOf(h, y + 17)))
+                    }
+                    return@detectTapGestures
+                }
                 val match = spans.filter { it.region.contains(point) }
                     .minByOrNull { (it.region.right - it.region.left).toLong() * (it.region.bottom - it.region.top) }
                 tapCallback(match?.id)
             },
         )
     }
-    Canvas(modifier.clipToBounds().background(Color(0xFFE7E6EB)).onSizeChanged { area = it }.then(tapModifier)
-        .pointerInput(navigate, area, model.busy, if (navigate) null else origin, if (navigate) null else scale) {
-            if (model.busy || area == IntSize.Zero) return@pointerInput
+    Canvas(modifier.semantics { contentDescription = "图片编辑区域" }
+        .clipToBounds().background(Color(0xFFE7E6EB)).onSizeChanged { area = it }.then(tapModifier)
+        .pointerInput(navigate, area, model.interactionLocked, model.backgroundPicking, if (navigate) null else origin, if (navigate) null else scale) {
+            if (model.interactionLocked || area == IntSize.Zero) return@pointerInput
+            if (model.backgroundPicking) return@pointerInput
             if (navigate) {
                 detectTransformGestures { center, delta, factor, _ ->
                     val next = (zoom * factor).coerceIn(1f, 8f)
@@ -78,8 +96,10 @@ internal fun MaskCanvas(
                     onDragStart = { pos ->
                         start = point(pos)
                         valid = start.x in 0f..w.toFloat() && start.y in 0f..h.toFloat()
+                        if (valid) model.updateGestureActive(true)
                         id = UUID.randomUUID().toString()
                         index = model.items.indexOfLast { item ->
+                            if (!item.enabled) return@indexOfLast false
                             val r = item.regions.single()
                             val corner = Offset(r.right.toFloat(), r.bottom.toFloat())
                             (start - corner).getDistance() * scale < 16.dp.toPx() ||
@@ -89,8 +109,8 @@ internal fun MaskCanvas(
                             (start - Offset(it.right.toFloat(), it.bottom.toFloat())).getDistance() * scale < 16.dp.toPx()
                         }
                     },
-                    onDragCancel = { draft = null },
-                    onDragEnd = { draft?.let(model::edit); draft = null },
+                    onDragCancel = { draft = null; model.updateGestureActive(false) },
+                    onDragEnd = { draft?.let(model::edit); draft = null; model.updateGestureActive(false) },
                 ) { change, _ ->
                     if (!valid) return@detectDragGestures
                     change.consume()
@@ -121,7 +141,11 @@ internal fun MaskCanvas(
         }) {
         if (scale <= 0) return@Canvas
         withTransform({ translate(origin.x, origin.y); scale(scale, scale, Offset.Zero) }) {
-            drawImage(bitmap)
+            drawImage(if (useProcessed) processed!! else original)
+            model.backgroundSelection?.let { r ->
+                drawRect(Color(0xff22aa88), Offset(r.left.toFloat(), r.top.toFloat()),
+                    Size((r.right - r.left).toFloat(), (r.bottom - r.top).toFloat()), style = Stroke(2.dp.toPx() / scale))
+            }
             for (span in spans) {
                 val r = span.region
                 drawRect(if (span.id == selectedId) Blue else Blue.copy(alpha = .8f),
@@ -129,8 +153,8 @@ internal fun MaskCanvas(
                     Size((r.right - r.left).toFloat(), (r.bottom - r.top).toFloat()),
                     style = Stroke((if (span.id == selectedId) 2.dp else 1.dp).toPx() / scale))
             }
-            for (item in draft ?: model.items) for (r in item.regions) {
-                drawRect(Color(item.colorArgb), Offset(r.left.toFloat(),r.top.toFloat()),
+            for (item in (draft ?: model.items).filter { it.enabled }) for (r in item.regions) {
+                if (!useProcessed) drawRect(Color(item.colorArgb), Offset(r.left.toFloat(),r.top.toFloat()),
                     Size((r.right-r.left).toFloat(),(r.bottom-r.top).toFloat()))
                 if (!navigate) {
                     val handle = Offset(r.right.toFloat(), r.bottom.toFloat())

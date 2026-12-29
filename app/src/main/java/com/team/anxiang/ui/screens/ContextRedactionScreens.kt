@@ -7,6 +7,8 @@ import com.team.anxiang.ui.components.Muted
 import com.team.anxiang.ui.components.Glyph
 import com.team.anxiang.ui.components.Action
 import com.team.anxiang.ui.components.Header
+import com.team.anxiang.decision.DecisionResult
+import com.team.anxiang.data.SolveStatus
 
 import android.net.Uri
 import android.os.Build
@@ -28,6 +30,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -116,7 +120,7 @@ internal fun RedactionHome(
                     Modifier.fillMaxWidth().padding(12.dp).height(IntrinsicSize.Min),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ModeTile("情境自动打码", "选择分享情境，预览演示建议", R.drawable.ax_shield, Lime,
+                    ModeTile("情境自动打码", "选择分享情境，查看保护建议", R.drawable.ax_shield, Lime,
                         Modifier.weight(1f)) { chooseMode(true) }
                     ModeTile("手动打码", "自由选择遮挡区域", R.drawable.ax_photo, Mist,
                         Modifier.weight(1f)) { chooseMode(false) }
@@ -207,7 +211,7 @@ internal fun SceneScreen(platform: SharePlatform, audience: ShareAudience,
                 }
                 Text(policyInfo, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
                 if (cached) Text("已保留本图识别结果，切换情境无需重新识别。", color = Muted, fontSize = 13.sp)
-                if (error) Text("文字识别失败，可以重试或返回手动处理。", color = MaterialTheme.colorScheme.error)
+                if (error) Text("文字分析未完成，可以重试或返回手动处理。", color = MaterialTheme.colorScheme.error)
             }
             Box(Modifier.padding(vertical = 12.dp)) {
                 Action(if (working) "正在自动识别…" else if (!policyReady) "等待策略加载" else if (cached) "按新情境查看建议" else if (error) "重新识别" else "开始自动识别", !working && policyReady, start)
@@ -237,9 +241,13 @@ private fun <T> ContextChoice(label: String, selected: T, options: List<T>, titl
 @Composable
 internal fun ResultScreen(
     image: UprightImage, fields: List<FieldEntity>, relations: ResolvedRelations, masks: List<RedactionItem>,
-    assessment: RiskAssessment, policyInfo: String, back: () -> Unit, toggle: (String, Boolean) -> Unit, adjust: () -> Unit, apply: () -> Unit,
+    assessment: RiskAssessment, decision: DecisionResult, policyInfo: String, back: () -> Unit,
+    toggle: (Set<String>, Boolean) -> Unit, adjust: () -> Unit, apply: () -> Unit,
+    enabled: Boolean = true, review: @Composable () -> Unit = {},
+    processedBitmap: android.graphics.Bitmap? = null,
+    canSave: Boolean = true,
 ) {
-    val enabled = masks.count { it.enabled }
+    val enabledCount = masks.count { it.enabled }
     Scaffold(containerColor = Mist, contentColor = Ink) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).padding(horizontal = 18.dp)) {
             Header("识别结果", back)
@@ -247,12 +255,22 @@ internal fun ResultScreen(
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Surface(shape = RoundedCornerShape(18.dp), color = Lime) {
-                    Text(if (masks.isEmpty()) "保守预览 · 暂无自动遮挡项" else "保守预览 · 已选 $enabled 处遮挡",
+                    Text(if (masks.isEmpty()) "保护建议 · 暂无自动遮挡项" else "保护建议 · 已选 $enabledCount 处遮挡",
                         Modifier.fillMaxWidth().padding(14.dp), fontWeight = FontWeight.SemiBold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
                 Surface(shape = CardShape, color = Color.White) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        val status = when {
+                            "execution-fallback" in decision.explanation.fallbackReasons -> "已回退保守建议，初始方案已复核"
+                            decision.plan.timedOut -> "限时可行方案，未证明最优"
+                            decision.plan.status == SolveStatus.OPTIMAL -> "当前模型目标最优，初始方案已复核"
+                            else -> "近似可行方案，未证明最优"
+                        }
+                        Text(status, fontWeight = FontWeight.SemiBold)
+                        Text("初始信息损失代价 ${decision.explanation.totalLoss} · 选择 ${decision.explanation.selectedFieldIds.size} 个字段",
+                            color = Muted, fontSize = 12.sp)
+                        Text("以上状态仅对应初始建议；当前方案请以下方实时复核为准。", color = Muted, fontSize = 12.sp)
                         var showRequirements by remember(assessment) { mutableStateOf(false) }
                         val independent = assessment.constraints.count { it.alternatives.size == 1 }
                         val combined = assessment.constraints.size - independent
@@ -260,7 +278,7 @@ internal fun ResultScreen(
                         Text("保护要求与依据", fontWeight = FontWeight.Bold)
                         Text("独立保护 $independent 项 · 组合保护 $combined 项 · 待确认 $pending 项", color = Muted, fontSize = 12.sp)
                         Text(when {
-                            combined > 0 -> "保守预览隐藏组合中的全部候选，请核对后调整。"
+                            combined > 0 -> "组合保护至少隐藏其中一个完整字段；当前建议按信息损失代价选择。"
                             independent > 0 -> "当前按独立保护要求预览，请核对后调整。"
                             else -> "当前没有确定的保护约束，请核对待确认文字。"
                         }, color = Muted, fontSize = 12.sp)
@@ -280,14 +298,15 @@ internal fun ResultScreen(
                         }
                     }
                 }
-                val bitmap = remember(image) { image.bitmap.asImageBitmap() }
+                review()
+                val bitmap = remember(image, processedBitmap) { (processedBitmap ?: image.bitmap).asImageBitmap() }
                 Canvas(Modifier.fillMaxWidth().height(300.dp).clip(CardShape).background(Color(0xffe7e6eb))) {
                     val ratio = minOf(size.width / bitmap.width, size.height / bitmap.height)
                     val x = (size.width - bitmap.width * ratio) / 2
                     val y = (size.height - bitmap.height * ratio) / 2
                     withTransform({ translate(x, y); scale(ratio, ratio, Offset.Zero) }) {
                         drawImage(bitmap)
-                        for (mask in masks.filter { it.enabled }) for (r in mask.regions) {
+                        for (mask in masks.filter { it.enabled && processedBitmap == null }) for (r in mask.regions) {
                             drawRect(Color(mask.colorArgb), Offset(r.left.toFloat(), r.top.toFloat()),
                                 Size((r.right - r.left).toFloat(), (r.bottom - r.top).toFloat()))
                         }
@@ -315,7 +334,9 @@ internal fun ResultScreen(
                                     }
                                     if (fieldMasks.isNotEmpty()) Checkbox(
                                         checked = fieldMasks.all { it.enabled },
-                                        onCheckedChange = { selected -> fieldMasks.forEach { toggle(it.id, selected) } },
+                                        onCheckedChange = { selected -> toggle(fieldMasks.map { it.id }.toSet(), selected) },
+                                        enabled = enabled,
+                                        modifier = Modifier.semantics { contentDescription = "${field.type.label}遮挡开关" },
                                     )
                                 }
                                 if (detail.repeatedRegions > 1) Text(
@@ -325,6 +346,9 @@ internal fun ResultScreen(
                                     Text(if (expanded) "收起依据" else "查看依据")
                                 }
                                 if (expanded) {
+                                    fieldMasks.mapNotNull { it.reason }.distinct().forEach {
+                                        Text("选择原因：$it", color = Muted, fontSize = 12.sp)
+                                    }
                                     Text("字段依据：${field.evidence}", color = Muted, fontSize = 12.sp)
                                     detail.reasons.forEach { Text(it, color = Muted, fontSize = 12.sp) }
                                     assessment.evidence.filter { field.id in it.entityIds }.forEach { risk ->
@@ -342,9 +366,9 @@ internal fun ResultScreen(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(adjust, Modifier.weight(1f).heightIn(min = 54.dp)) { Text("调整遮挡", color = Ink) }
-                Button(apply, Modifier.weight(1f).heightIn(min = 54.dp), enabled = enabled > 0,
-                    colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) { Text("一键遮挡") }
+                OutlinedButton(adjust, Modifier.weight(1f).heightIn(min = 54.dp), enabled = enabled) { Text("调整遮挡", color = Ink) }
+                Button(apply, Modifier.weight(1f).heightIn(min = 54.dp), enabled = enabled && canSave,
+                    colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) { Text("保存图片") }
             }
         }
     }
