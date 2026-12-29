@@ -26,6 +26,7 @@ AnXiang/
 ├── docs/                     # 所有设计、方案、交接与验证说明
 │   ├── README.md             # 文档索引
 │   ├── design.md             # 当前开发规范
+│   ├── Stage3Plan.md         # 第三阶段具体实施蓝本
 │   ├── development-plan.md   # 团队完整实施方案
 │   ├── project-brief.md      # 第一阶段原始开发简报
 │   ├── project-status.md     # 已有功能和历史验证记录
@@ -78,6 +79,8 @@ AnXiang/
 | 测试类 | 被测职责 + Test 或 DeviceTest/UiTest | `RiskAssessmentTest.kt` |
 
 使用 UTF-8、LF 换行，Kotlin 缩进 4 空格。依赖版本集中在 `gradle/libs.versions.toml`。不要为了遵守命名规范改动 Gradle Wrapper、AndroidManifest.xml、README.md 等工具约定名称。新代码优先显式 import；修改旧文件时避免无关的全量格式化。
+
+用户明确指定的第三阶段规划文件使用 `Stage3Plan.md`，作为文档 kebab-case 命名的特例；其他新增文档继续遵守上表。
 
 ## 4. 模块职责与依赖
 

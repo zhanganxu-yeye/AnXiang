@@ -34,7 +34,7 @@
 .\gradlew.bat :app:assembleDebug
 ```
 
-主应用安装包在 [app/build/outputs/apk/debug/app-debug.apk](../../app/build/outputs/apk/debug/app-debug.apk)。如果只看到 `app-debug-androidTest.apk`，运行上面的主包构建命令。
+主应用安装包在项目根目录下的 `app/build/outputs/apk/debug/app-debug.apk`，构建后才会生成。如果只看到 `app-debug-androidTest.apk`，运行上面的主包构建命令。
 
 ### 手工验收
 
