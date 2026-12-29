@@ -3,27 +3,13 @@ package com.team.anxiang.image
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
 import android.graphics.Matrix
-import android.graphics.Paint
 import android.media.ExifInterface
 import android.net.Uri
-import android.provider.DocumentsContract
 import com.team.anxiang.data.*
 import com.team.anxiang.data.model.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
-
-private suspend fun <T> imageWork(error: ProcessingError, block: () -> Outcome<T>): Outcome<T> =
-    withContext(Dispatchers.IO) {
-        try { block() }
-        catch (cancel: CancellationException) { throw cancel }
-        catch (_: Exception) { Outcome.Failure(error) }
-        catch (_: OutOfMemoryError) { Outcome.Failure(error) }
-    }
 
 class LocalNormalizer(private val resolver: ContentResolver) : ImageNormalizer {
     override suspend fun normalize(source: Uri) = imageWork(ProcessingError.READ) {
@@ -58,38 +44,5 @@ class LocalNormalizer(private val resolver: ContentResolver) : ImageNormalizer {
         val upright = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, false)
         if (upright !== bitmap) bitmap.recycle()
         Outcome.Success(UprightImage(document, upright))
-    }
-}
-
-object SolidRenderer : MosaicRenderer {
-    override suspend fun render(image: UprightImage, items: List<RedactionItem>) = imageWork(ProcessingError.RENDER) {
-        val copy = image.bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: throw IOException()
-        val paint = Paint()
-        val canvas = Canvas(copy)
-        for (item in items.filter { it.enabled }) {
-            paint.color = item.colorArgb
-            for (region in item.regions) with(region) {
-                canvas.drawRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(), paint)
-            }
-        }
-        Outcome.Success(copy)
-    }
-}
-
-class DocumentDestination(private val resolver: ContentResolver, private val uri: Uri) : ImageDestination {
-    override suspend fun save(rendered: Bitmap, format: ImageFormat) = imageWork(ProcessingError.SAVE) {
-        val png = format == ImageFormat.PNG
-        // Refuse an existing nonempty file, including the original image.
-        val length = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
-        if (length != 0L) return@imageWork Outcome.Failure(ProcessingError.SAVE)
-        try {
-            val codec = if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
-            resolver.openOutputStream(uri)?.use { if (!rendered.compress(codec, 96, it)) throw IOException() }
-                ?: throw IOException()
-            Outcome.Success(uri)
-        } catch (error: Throwable) {
-            runCatching { DocumentsContract.deleteDocument(resolver, uri) }
-            throw error
-        }
     }
 }

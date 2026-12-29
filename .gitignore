@@ -18,3 +18,8 @@ local.properties
 **/build/
 .kotlin/
 
+
+# Office lock files and editor backups
+~$*
+*.tmp
+*.bak

@@ -2,8 +2,8 @@ package com.team.anxiang
 
 import com.team.anxiang.data.model.*
 import com.team.anxiang.relation.RuleRelationResolver
-import com.team.anxiang.ui.Scene
-import com.team.anxiang.ui.demoMasks
+import com.team.anxiang.ui.screens.Scene
+import com.team.anxiang.ui.screens.demoMasks
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test

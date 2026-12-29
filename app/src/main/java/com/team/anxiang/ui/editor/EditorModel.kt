@@ -1,4 +1,6 @@
-package com.team.anxiang.ui
+package com.team.anxiang.ui.editor
+
+import com.team.anxiang.ui.samples.QuickSample
 
 import android.app.Application
 import android.net.Uri

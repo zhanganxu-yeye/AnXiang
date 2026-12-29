@@ -6,7 +6,7 @@ import com.team.anxiang.data.model.FieldType
 import com.team.anxiang.entity.RuleEntityExtractor
 import com.team.anxiang.ocr.ChineseOcr
 import com.team.anxiang.relation.RuleRelationResolver
-import com.team.anxiang.ui.QuickSample
+import com.team.anxiang.ui.samples.QuickSample
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -26,7 +26,7 @@ class RelationSampleTest {
             assertTrue("Synthetic multiline coordinates: " + fields.map { it.type to it.regions }, links.isNotEmpty())
             val recipient = result.objects.single { it.type == RuleRelationResolver.RECIPIENT }
             assertTrue(recipient.fieldIds.containsAll(links.map { it.fromId }))
-            val masks = com.team.anxiang.ui.demoMasks(fields, com.team.anxiang.ui.Scene.PUBLIC_SOCIAL, result)
+            val masks = com.team.anxiang.ui.screens.demoMasks(fields, com.team.anxiang.ui.screens.Scene.PUBLIC_SOCIAL, result)
             val lines = fields.filter { field -> links.any { it.fromId == field.id || it.toId == field.id } }
             assertTrue(masks.flatMap { it.regions }.containsAll(lines.flatMap { it.regions }))
             val output = (com.team.anxiang.image.SolidRenderer.render(image, masks) as Outcome.Success).value

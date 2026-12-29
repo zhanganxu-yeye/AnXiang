@@ -5,8 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.ViewModelProvider
-import com.team.anxiang.ui.EditorModel
-import com.team.anxiang.ui.ImageWorkspace
+import com.team.anxiang.ui.editor.EditorModel
+import com.team.anxiang.ui.screens.ImageWorkspace
 import com.team.anxiang.ui.theme.AnXiangTheme
 
 class MainActivity : ComponentActivity() {

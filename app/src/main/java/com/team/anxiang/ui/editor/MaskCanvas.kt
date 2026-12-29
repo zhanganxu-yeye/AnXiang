@@ -1,4 +1,6 @@
-package com.team.anxiang.ui
+package com.team.anxiang.ui.editor
+
+import com.team.anxiang.ui.components.Blue
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background

@@ -1,4 +1,11 @@
-package com.team.anxiang.ui
+package com.team.anxiang.ui.screens
+
+import com.team.anxiang.ui.samples.QuickSample
+import com.team.anxiang.ui.components.Mist
+import com.team.anxiang.ui.components.Ink
+import com.team.anxiang.ui.components.Muted
+import com.team.anxiang.ui.components.Glyph
+import com.team.anxiang.ui.components.Action
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -17,24 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import com.team.anxiang.R
 
-internal val Mist = Color(0xfff8f9fd)
-internal val Ink = Color(0xff202124)
-internal val Muted = Color(0xff626878)
-internal val Blue = Color(0xff2467c8)
 private val Soft = Color(0xffeff1f7)
-
-@Composable
-internal fun Glyph(id: Int, hint: String? = null, tint: Color = Ink, size: Dp = 24.dp) {
-    Icon(painterResource(id), hint, Modifier.size(size), tint)
-}
-
-@Composable
-internal fun Action(label: String, enabled: Boolean = true, click: () -> Unit) {
-    Button(click, Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = enabled,
-        colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White)) {
-        Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
 
 @Composable
 private fun Brand(large: Boolean) {

@@ -1,4 +1,4 @@
-package com.team.anxiang.ui
+package com.team.anxiang.ui.preview
 
 import com.team.anxiang.data.RiskAssessment
 import com.team.anxiang.data.ResolvedRelations

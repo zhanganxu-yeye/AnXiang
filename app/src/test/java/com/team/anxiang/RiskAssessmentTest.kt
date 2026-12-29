@@ -4,7 +4,7 @@ import com.team.anxiang.data.*
 import com.team.anxiang.data.model.*
 import com.team.anxiang.policy.*
 import com.team.anxiang.risk.buildRiskAssessment
-import com.team.anxiang.ui.conservativeRiskMasks
+import com.team.anxiang.ui.preview.conservativeRiskMasks
 import org.junit.Assert.*
 import org.junit.Test
 

@@ -10,9 +10,9 @@ import com.team.anxiang.ocr.ChineseOcr
 import com.team.anxiang.policy.JsonSharePolicyResolver
 import com.team.anxiang.relation.RuleRelationResolver
 import com.team.anxiang.risk.RuleConstraintBuilder
-import com.team.anxiang.ui.QuickSample
-import com.team.anxiang.ui.Scene
-import com.team.anxiang.ui.conservativeRiskMasks
+import com.team.anxiang.ui.samples.QuickSample
+import com.team.anxiang.ui.screens.Scene
+import com.team.anxiang.ui.preview.conservativeRiskMasks
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test

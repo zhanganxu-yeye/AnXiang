@@ -2,7 +2,7 @@ package com.team.anxiang
 
 import com.team.anxiang.data.ResolvedRelations
 import com.team.anxiang.data.model.*
-import com.team.anxiang.ui.relationDetail
+import com.team.anxiang.ui.details.relationDetail
 import org.junit.Assert.*
 import org.junit.Test
 

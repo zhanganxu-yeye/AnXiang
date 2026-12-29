@@ -1,4 +1,4 @@
-package com.team.anxiang.ui
+package com.team.anxiang.ui.details
 
 import com.team.anxiang.data.ResolvedRelations
 import com.team.anxiang.data.model.*

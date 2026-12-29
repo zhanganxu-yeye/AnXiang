@@ -2,6 +2,16 @@
 
 一阶段（S0–S3）已完成工程基础、手动打码、OCR 和字段提取基线，也搭通了情境打码的演示流程。二阶段（S4–S5）的主要任务是把识别出的字段组织成有依据的业务关系，再结合实际分享情境产出风险证据和约束，交给 S6 生成正式遮挡方案。
 
+## 目录
+
+- [一阶段已完成](#一阶段已完成)
+- [当前版本怎么测](#当前版本怎么测)
+  - [安装与运行](#安装与运行)
+  - [手工验收](#手工验收)
+  - [自动化测试](#自动化测试)
+- [二阶段要交付什么](#二阶段要交付什么)
+- [接入位置和数据契约](#接入位置和数据契约)
+
 ## 一阶段已完成
 
 | 阶段 | 交付内容 |
@@ -20,11 +30,11 @@
 
 在 Android Studio 打开项目，使用 SDK 37。可以直接运行 `app`，或在项目根目录用 PowerShell 构建 APK 后发到 Android 8.0（API 26）及以上的手机。
 
-~~~powershell
+```powershell
 .\gradlew.bat :app:assembleDebug
-~~~
+```
 
-主应用安装包在 [app/build/outputs/apk/debug/app-debug.apk](app/build/outputs/apk/debug/app-debug.apk)。如果只看到 `app-debug-androidTest.apk`，运行上面的主包构建命令。
+主应用安装包在 [app/build/outputs/apk/debug/app-debug.apk](../../app/build/outputs/apk/debug/app-debug.apk)。如果只看到 `app-debug-androidTest.apk`，运行上面的主包构建命令。
 
 ### 手工验收
 
@@ -35,10 +45,10 @@
 
 ### 自动化测试
 
-~~~powershell
+```powershell
 .\gradlew.bat :app:testDebugUnitTest
 .\gradlew.bat :app:connectedDebugAndroidTest
-~~~
+```
 
 第二条命令需要连接模拟器或启用 USB 调试的安卓设备。单元测试位于 `app/src/test`，覆盖数据契约、OCR 分段坐标、字段来源和不确定项；设备测试位于 `app/src/androidTest`，覆盖旋转图、长截图和空图 OCR，以及手动渲染和原图保留。上一轮功能构建有 9 项单元测试通过，之后首页布局调整已通过 Debug 构建。
 
@@ -53,9 +63,9 @@
 
 ## 接入位置和数据契约
 
-- [DecisionPorts.kt](app/src/main/java/com/team/anxiang/data/DecisionPorts.kt) 定义二阶段接口。S4 从 `FieldEntity` 输出 `ResolvedRelations`，S5 输出包含证据和约束的 `RiskAssessment`，供 S6 消费。
-- [DecisionContracts.kt](app/src/main/java/com/team/anxiang/data/model/DecisionContracts.kt) 和 [AnalysisModels.kt](app/src/main/java/com/team/anxiang/data/model/AnalysisModels.kt) 定义字段、业务对象、关系、风险和遮挡项的数据结构。区域使用 EXIF 校正后的原图像素坐标，左上包含、右下排除。OCR 原文和图像数据不写入日志。
-- [ImageWorkspace.kt](app/src/main/java/com/team/anxiang/ui/ImageWorkspace.kt) 和 [EditorModel.kt](app/src/main/java/com/team/anxiang/ui/EditorModel.kt) 串联现有选图、OCR、提取、编辑和导出流程。[ContextRedaction.kt](app/src/main/java/com/team/anxiang/ui/ContextRedaction.kt) 中的 `Scene` 与 `demoMasks` 是现有演示接入点。
+- [DecisionPorts.kt](../../app/src/main/java/com/team/anxiang/data/DecisionPorts.kt) 定义二阶段接口。S4 从 `FieldEntity` 输出 `ResolvedRelations`，S5 输出包含证据和约束的 `RiskAssessment`，供 S6 消费。
+- [DecisionContracts.kt](../../app/src/main/java/com/team/anxiang/data/model/DecisionContracts.kt) 和 [AnalysisModels.kt](../../app/src/main/java/com/team/anxiang/data/model/AnalysisModels.kt) 定义字段、业务对象、关系、风险和遮挡项的数据结构。区域使用 EXIF 校正后的原图像素坐标，左上包含、右下排除。OCR 原文和图像数据不写入日志。
+- [ImageWorkspace.kt](../../app/src/main/java/com/team/anxiang/ui/screens/ImageWorkspace.kt) 和 [EditorModel.kt](../../app/src/main/java/com/team/anxiang/ui/editor/EditorModel.kt) 串联现有选图、OCR、提取、编辑和导出流程。[ContextRedactionScreens.kt](../../app/src/main/java/com/team/anxiang/ui/screens/ContextRedactionScreens.kt) 中的 `Scene` 与 `demoMasks` 是现有演示接入点。
 - 原方案分工为一阶段 `zax` 负责 S0–S3，第二位开发者在 `zy` 或 `hkr` 负责 S4–S5，第三位开发者负责 S6–S8。公共接口变更先与团队对齐。
 
-方案来源：[开发简报](AnXiang_Codex_Project_Brief.md) · [最终开发方案](<AnXiang_Final_Development_Plan(1).pdf>)
+方案来源：[开发简报](../project-brief.md) · [最终开发方案](<../development-plan.md>)

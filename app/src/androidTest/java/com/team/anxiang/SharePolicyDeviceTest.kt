@@ -7,9 +7,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.team.anxiang.data.*
 import com.team.anxiang.data.model.*
 import com.team.anxiang.policy.*
-import com.team.anxiang.ui.EditorModel
-import com.team.anxiang.ui.QuickSample
-import com.team.anxiang.ui.Scene
+import com.team.anxiang.ui.editor.EditorModel
+import com.team.anxiang.ui.samples.QuickSample
+import com.team.anxiang.ui.screens.Scene
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject

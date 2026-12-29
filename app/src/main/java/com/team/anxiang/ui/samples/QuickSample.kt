@@ -1,4 +1,4 @@
-package com.team.anxiang.ui
+package com.team.anxiang.ui.samples
 
 import android.graphics.*
 import com.team.anxiang.data.UprightImage

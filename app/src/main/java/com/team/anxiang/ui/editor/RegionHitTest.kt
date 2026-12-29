@@ -1,4 +1,4 @@
-package com.team.anxiang.ui
+package com.team.anxiang.ui.editor
 
 import androidx.compose.ui.geometry.Offset
 import com.team.anxiang.data.model.ImageRegion

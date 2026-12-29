@@ -1,4 +1,12 @@
-package com.team.anxiang.ui
+package com.team.anxiang.ui.screens
+
+import com.team.anxiang.ui.details.relationDetail
+import com.team.anxiang.ui.components.Mist
+import com.team.anxiang.ui.components.Ink
+import com.team.anxiang.ui.components.Muted
+import com.team.anxiang.ui.components.Glyph
+import com.team.anxiang.ui.components.Action
+import com.team.anxiang.ui.components.Header
 
 import android.net.Uri
 import android.os.Build

@@ -1,4 +1,15 @@
-package com.team.anxiang.ui
+package com.team.anxiang.ui.screens
+
+import com.team.anxiang.ui.editor.EditorModel
+import com.team.anxiang.ui.editor.MaskCanvas
+import com.team.anxiang.ui.preview.conservativeRiskMasks
+import com.team.anxiang.ui.components.Mist
+import com.team.anxiang.ui.components.Ink
+import com.team.anxiang.ui.components.Muted
+import com.team.anxiang.ui.components.Blue
+import com.team.anxiang.ui.components.Glyph
+import com.team.anxiang.ui.components.Action
+import com.team.anxiang.ui.components.Header
 
 import android.content.Intent
 import android.net.Uri
@@ -247,15 +258,6 @@ fun ImageWorkspace(model: EditorModel) {
                 confirmButton = { TextButton({ if (exit) model.close() else help = false }) { Text(if (help) "知道了" else "返回首页") } },
                 dismissButton = { if (exit) TextButton({ exit = false }) { Text("继续编辑") } })
         }
-    }
-}
-
-@Composable
-internal fun Header(title: String, back: () -> Unit, end: @Composable () -> Unit = {}) {
-    Box(Modifier.fillMaxWidth().height(58.dp)) {
-        IconButton(back, Modifier.align(Alignment.CenterStart)) { Glyph(R.drawable.ax_back, "返回") }
-        Text(title, Modifier.align(Alignment.Center), color = Ink, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-        Box(Modifier.align(Alignment.CenterEnd)) { end() }
     }
 }
 
